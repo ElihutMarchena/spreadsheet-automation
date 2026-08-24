@@ -1,7 +1,6 @@
-# Railway cron / one-off: weekly Sheet refresh
-# In Railway: set start command for the cron service to:
-#   python pipeline.py
-# Schedule: 0 9 * * 5  (Fridays 09:00 UTC)
+# Railway config for the web service (FastAPI, via Dockerfile's default
+# uvicorn CMD). The weekly Sheet-refresh cron service uses its own config —
+# see railway.cron.toml.
 
 [build]
 builder = "DOCKERFILE"

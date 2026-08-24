@@ -1,0 +1,14 @@
+# Railway config for the weekly Sheet-refresh cron service.
+# In the Railway dashboard, create a second service from this same repo,
+# then under that service's Settings -> Config-as-code, set the config path
+# to "railway.cron.toml" so it doesn't share the web service's railway.toml.
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+startCommand = "python pipeline.py"
+cronSchedule = "0 9 * * 5"
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3

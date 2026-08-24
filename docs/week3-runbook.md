@@ -63,27 +63,28 @@ Expected tabs overwritten:
 
 ## 4. Railway
 
-1. New project from this repo (uses `Dockerfile`)
-2. **Web service** start: `uvicorn api:app --host 0.0.0.0 --port $PORT`
-3. **Cron service** (or scheduled job) start: `python pipeline.py`  
-   Schedule: `0 9 * * 5` (Friday 09:00 UTC)
-4. Set env vars: Supabase + `GOOGLE_SHEET_ID` + `GOOGLE_SERVICE_ACCOUNT_JSON` (+ optional `INVESTOR_API_KEY`)
+**Web service** — already deployed, uses `railway.toml` (start: `uvicorn api:app --host 0.0.0.0 --port $PORT`).
 
-`railway.toml` is a starting point; adjust builder/cron in the Railway UI if the project uses Nixpacks instead of Docker.
+**Cron service** — add as a second service in the same Railway project:
+
+1. Project → **New Service** → **GitHub Repo** → pick this same repo
+2. Service **Settings → Source → Config-as-code path** → set to `railway.cron.toml`
+   (keeps it separate from the web service's `railway.toml`; sets `startCommand = "python pipeline.py"` and `cronSchedule = "0 9 * * 5"`, i.e. Fridays 09:00 UTC — edit the cron string there to change day/time)
+3. Service **Variables** → either copy the same env vars as the web service, or add them to the web service first and reference them here with `${{web-service-name.VAR_NAME}}` so there's one source of truth
+   Required: `SUPABASE_URL`, `SUPABASE_KEY`, `GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON` (+ optional `INVESTOR_API_KEY`)
+4. Deploy once manually to confirm it runs clean, then let the cron schedule take over — a cron service's container starts, runs `python pipeline.py` to completion, and exits until the next trigger.
 
 ---
 
 ## 5. Done when
 
-- [ ] SA can open the Sheet
-- [ ] `python pipeline.py` fills Summary + Growth + raw tabs
-- [ ] Cron runs weekly
-- [ ] API still serves `/metrics/*` JSON
+- [x] SA can open the Sheet
+- [x] Sheet + web service confirmed working, deployed to Railway
+- [ ] Cron service added and first scheduled run completes clean
+- [ ] API still serves `/metrics/*` JSON post-deploy
 
 ---
 
 ## Still needed from Chef
 
-- SA JSON path or Railway JSON secret
-- Target `GOOGLE_SHEET_ID`
-- Confirm cron timezone / day
+- Confirm cron day/time (currently set to Fridays 09:00 UTC in `railway.cron.toml` — change the `cronSchedule` string there if a different slot is wanted)
