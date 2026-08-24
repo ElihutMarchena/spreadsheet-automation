@@ -65,14 +65,24 @@ Expected tabs overwritten:
 
 **Web service** — already deployed, uses `railway.toml` (start: `uvicorn api:app --host 0.0.0.0 --port $PORT`).
 
-**Cron service** — add as a second service in the same Railway project:
+**Cron service** — add as a second service in the same Railway project. Railway's
+Config-as-code (`railway.toml`/`.json`) is deprecated and new services can no
+longer opt into it as of 2026-08-28, so this is set directly in the dashboard
+instead of a config file:
 
 1. Project → **New Service** → **GitHub Repo** → pick this same repo
-2. Service **Settings → Source → Config-as-code path** → set to `railway.cron.toml`
-   (keeps it separate from the web service's `railway.toml`; sets `startCommand = "python pipeline.py"` and `cronSchedule = "0 9 * * 5"`, i.e. Fridays 09:00 UTC — edit the cron string there to change day/time)
-3. Service **Variables** → either copy the same env vars as the web service, or add them to the web service first and reference them here with `${{web-service-name.VAR_NAME}}` so there's one source of truth
+2. Service **Settings → Deploy → Start Command** → `python pipeline.py`
+3. Service **Settings → Cron Schedule** → `0 9 * * 5` (Fridays 09:00 UTC — edit
+   this crontab string directly to change day/time)
+4. Service **Variables** → either copy the same env vars as the web service, or
+   add them to the web service first and reference them here with
+   `${{web-service-name.VAR_NAME}}` so there's one source of truth
    Required: `SUPABASE_URL`, `SUPABASE_KEY`, `GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON` (+ optional `INVESTOR_API_KEY`)
-4. Deploy once manually to confirm it runs clean, then let the cron schedule take over — a cron service's container starts, runs `python pipeline.py` to completion, and exits until the next trigger.
+5. Deploy once manually to confirm it runs clean, then let the cron schedule
+   take over — a cron service's container starts, runs `python pipeline.py`
+   to completion, and exits until the next trigger. (Railway requires the
+   process to actually exit when done — `pipeline.py`'s `main()` does this
+   already.)
 
 ---
 

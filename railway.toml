@@ -1,6 +1,7 @@
 # Railway config for the web service (FastAPI, via Dockerfile's default
-# uvicorn CMD). The weekly Sheet-refresh cron service uses its own config —
-# see railway.cron.toml.
+# uvicorn CMD). The weekly Sheet-refresh cron runs as a separate Railway
+# service configured directly in its dashboard Settings (Start Command +
+# Cron Schedule) rather than via a config file — see docs/week3-runbook.md.
 
 [build]
 builder = "DOCKERFILE"
