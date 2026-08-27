@@ -61,28 +61,39 @@ Expected tabs overwritten:
 
 ---
 
-## 4. Railway
+## 4. Weekly scheduling (in-code, no separate Railway service)
 
-**Web service** — already deployed, uses `railway.toml` (start: `uvicorn api:app --host 0.0.0.0 --port $PORT`).
+The weekly Sheet refresh runs **inside the existing web service** — no second
+Railway service, no config-as-code file, no dashboard cron setup at all.
 
-**Cron service** — add as a second service in the same Railway project. Railway's
-Config-as-code (`railway.toml`/`.json`) is deprecated and new services can no
-longer opt into it as of 2026-08-28, so this is set directly in the dashboard
-instead of a config file:
+`api.py` starts an [APScheduler](https://apscheduler.readthedocs.io/)
+`BackgroundScheduler` on app startup (FastAPI `lifespan`), scheduled by a
+cron string read from the `PIPELINE_CRON_SCHEDULE` env var (defaults to
+`0 9 * * 5`, i.e. Fridays 09:00 UTC — same format as a standard crontab:
+`minute hour day month day_of_week`). On each trigger it calls
+`write_pipeline_to_sheet()` from `sheets.py`, the same function `pipeline.py`
+calls, and logs the result (or the error, without crashing the web service).
 
-1. Project → **New Service** → **GitHub Repo** → pick this same repo
-2. Service **Settings → Deploy → Start Command** → `python pipeline.py`
-3. Service **Settings → Cron Schedule** → `0 9 * * 5` (Fridays 09:00 UTC — edit
-   this crontab string directly to change day/time)
-4. Service **Variables** → either copy the same env vars as the web service, or
-   add them to the web service first and reference them here with
-   `${{web-service-name.VAR_NAME}}` so there's one source of truth
-   Required: `SUPABASE_URL`, `SUPABASE_KEY`, `GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON` (+ optional `INVESTOR_API_KEY`)
-5. Deploy once manually to confirm it runs clean, then let the cron schedule
-   take over — a cron service's container starts, runs `python pipeline.py`
-   to completion, and exits until the next trigger. (Railway requires the
-   process to actually exit when done — `pipeline.py`'s `main()` does this
-   already.)
+This means:
+
+- As long as the web service is running on Railway, the weekly job runs —
+  nothing else to configure there.
+- To change the schedule, set `PIPELINE_CRON_SCHEDULE` in the web service's
+  **Variables** tab (e.g. `0 14 * * 1` for Mondays 14:00 UTC) and redeploy —
+  no code change needed.
+- Two extra endpoints exist for visibility/testing (auth'd via `X-API-Key`
+  like the other `/metrics/*` routes if `INVESTOR_API_KEY` is set):
+  - `POST /pipeline/run` — trigger the same Sheet refresh on demand
+  - `GET /pipeline/status` — current cron string + next scheduled run time
+- `pipeline.py` / `python pipeline.py` still exists as a standalone one-off
+  entrypoint (useful for local dry runs), it's just no longer required for
+  the weekly automation.
+
+**Caveat:** if this service is ever scaled to multiple Railway replicas or
+multiple uvicorn workers, each process would run its own scheduler and the
+Sheet would get refreshed multiple times. Fine at 1 replica (current setup);
+revisit (e.g. move back to a single external cron trigger, or add a
+lock/leader-election) before scaling up.
 
 ---
 
@@ -90,11 +101,14 @@ instead of a config file:
 
 - [x] SA can open the Sheet
 - [x] Sheet + web service confirmed working, deployed to Railway
-- [ ] Cron service added and first scheduled run completes clean
+- [x] Weekly refresh automated in-code (APScheduler in `api.py`) — no manual
+      Railway cron setup required
+- [ ] First scheduled run confirmed clean via `GET /pipeline/status` +
+      Railway logs (or trigger early with `POST /pipeline/run`)
 - [ ] API still serves `/metrics/*` JSON post-deploy
 
 ---
 
 ## Still needed from Chef
 
-- Confirm cron day/time (currently set to Fridays 09:00 UTC in `railway.cron.toml` — change the `cronSchedule` string there if a different slot is wanted)
+- Confirm the schedule (currently Fridays 09:00 UTC, via `PIPELINE_CRON_SCHEDULE` default) — say if a different day/time is wanted
